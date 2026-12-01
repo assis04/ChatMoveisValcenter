@@ -72,7 +72,7 @@ jobs:
         working-directory: apps/web
         run: |
           export TEST_GROUPS_DB_URL="$(cut -d= -f2- .env.production | sed s/@postgres:/@localhost:/)"
-          node --test test/
+          node --test "test/*.test.mjs"
 
   compose:
     name: docker-compose — validate

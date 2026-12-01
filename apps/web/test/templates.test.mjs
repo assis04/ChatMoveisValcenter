@@ -1,4 +1,4 @@
-// Roda com: node --test test/   (Node >= 22.18, que le .ts direto)
+// Roda com: node --test "test/*.test.mjs"   (Node >= 22.18, que le .ts direto)
 // Precisa de um Postgres com a migracao aplicada:
 //   TEST_GROUPS_DB_URL        conexao da role groups_app
 import assert from "node:assert/strict";

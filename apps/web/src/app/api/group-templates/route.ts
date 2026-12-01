@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { assertSameOrigin } from "@/lib/security/origin-guard";
 import { requireGroupScope } from "@/lib/security/context-token";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { groupsDb } from "@/lib/db/groups";
 import { handleApiError } from "@/lib/api/errors";
+import { templatesRepository } from "@/lib/templates/repository";
 import { templateBody } from "@/lib/templates/schema";
 
 export const runtime = "nodejs";
@@ -16,14 +17,8 @@ export async function GET(req: NextRequest) {
   if (!guard.ok) return guard.response;
 
   try {
-    const supabase = createAdminClient();
-    const { data, error } = await supabase
-      .from("group_templates")
-      .select("*")
-      .eq("account_id", guard.scope.accountId)
-      .order("created_at", { ascending: true });
-    if (error) throw new Error(`Supabase error: ${error.message}`);
-    return NextResponse.json({ templates: data ?? [] });
+    const templates = await templatesRepository(groupsDb()).list(guard.scope.accountId);
+    return NextResponse.json({ templates });
   } catch (err) {
     return handleApiError(err);
   }
@@ -38,14 +33,8 @@ export async function POST(req: NextRequest) {
 
   try {
     const input = templateBody.parse(await req.json());
-    const supabase = createAdminClient();
-    const { data, error } = await supabase
-      .from("group_templates")
-      .insert({ ...input, account_id: guard.scope.accountId })
-      .select("*")
-      .single();
-    if (error) throw new Error(`Supabase error: ${error.message}`);
-    return NextResponse.json({ template: data }, { status: 201 });
+    const template = await templatesRepository(groupsDb()).create(guard.scope.accountId, input);
+    return NextResponse.json({ template }, { status: 201 });
   } catch (err) {
     return handleApiError(err);
   }

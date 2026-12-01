@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { GroupWriteThrottled } from "@/lib/evolution/group-write-guard";
+import { TemplateNotFound, TemplatesUnavailable } from "@/lib/templates/repository";
 
 export function handleApiError(err: unknown): NextResponse {
   if (err instanceof GroupWriteThrottled) {
@@ -13,6 +14,13 @@ export function handleApiError(err: unknown): NextResponse {
       },
       { status: 429, headers: { "Retry-After": String(err.retryAfter) } },
     );
+  }
+
+  if (err instanceof TemplatesUnavailable) {
+    return NextResponse.json({ error: err.message }, { status: 503 });
+  }
+  if (err instanceof TemplateNotFound) {
+    return NextResponse.json({ error: err.message }, { status: 404 });
   }
 
   if (err instanceof ZodError) {

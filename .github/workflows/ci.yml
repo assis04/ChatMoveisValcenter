@@ -42,6 +42,38 @@ jobs:
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
+  groups-db:
+    name: apps/web — modelos de grupo no Postgres
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - name: Install
+        working-directory: apps/web
+        run: npm ci --ignore-scripts
+      - name: Setup do banco (docker e sops simulados)
+        env:
+          PGPASSWORD: ci
+        run: bash infra/groups-db/test-setup.sh
+      - name: Test
+        working-directory: apps/web
+        run: |
+          export TEST_GROUPS_DB_URL="$(cut -d= -f2- .env.production | sed s/@postgres:/@localhost:/)"
+          node --test test/
+
   compose:
     name: docker-compose — validate
     runs-on: ubuntu-latest

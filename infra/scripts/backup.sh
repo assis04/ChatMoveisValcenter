@@ -20,6 +20,15 @@ echo ">>> evolution_db..."
 docker exec chatcenter_postgres pg_dump -U "$PG_USER" -Fc evolution_db \
   > "$BACKUP_DIR/evolution_db_${DATE}.dump"
 
+# 2b. Gestao de Grupos (modelos). Guardado por IF: um banco ausente nao pode
+# derrubar o resto do backup (set -e).
+if [ "$(docker exec chatcenter_postgres psql -U "$PG_USER" -d postgres -tAc \
+      "select 1 from pg_database where datname = 'groups_db'")" = "1" ]; then
+  echo ">>> groups_db..."
+  docker exec chatcenter_postgres pg_dump -U "$PG_USER" -Fc groups_db \
+    > "$BACKUP_DIR/groups_db_${DATE}.dump"
+fi
+
 # 3. ActiveStorage attachments (Chatwoot uploads — images, audios, files).
 echo ">>> chatwoot storage..."
 docker run --rm -v chatcenter_chatwoot_storage:/data -v "$BACKUP_DIR":/backup \
@@ -30,6 +39,7 @@ echo ">>> retention (>${RETENTION_DAYS}d)..."
 find "$BACKUP_DIR" -maxdepth 1 -type f \( \
     -name 'chatwoot_db_*.dump' -o \
     -name 'evolution_db_*.dump' -o \
+    -name 'groups_db_*.dump' -o \
     -name 'chatwoot_storage_*.tar.gz' \
   \) -mtime "+$RETENTION_DAYS" -delete
 

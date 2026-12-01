@@ -36,7 +36,7 @@ export function CreateGroupModal({
   const [participants, setParticipants] = useState<ContactSuggestion[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { data: templates } = useTemplates();
+  const { data: templates, error: templatesError, reload: reloadTemplates } = useTemplates();
   const [templateId, setTemplateId] = useState<string>("");
   const [applied, setApplied] = useState<GroupTemplate | null>(null);
 
@@ -50,6 +50,12 @@ export function CreateGroupModal({
       setInboxId(initialInboxId ?? firstInboxId);
     }
   }, [open, inboxId, initialInboxId, firstInboxId]);
+
+  // Modal sempre montado: sem isto, modelo criado depois nao aparecia e um erro
+  // antigo ficava preso ate recarregar a pagina.
+  useEffect(() => {
+    if (open) void reloadTemplates();
+  }, [open, reloadTemplates]);
 
   const applyTemplate = (id: string) => {
     setTemplateId(id);
@@ -146,6 +152,12 @@ export function CreateGroupModal({
       }
     >
       <div className="space-y-5">
+        {templatesError ? (
+          <p className="text-xs text-muted-foreground">
+            Não foi possível carregar os modelos agora. Dá para criar o grupo sem modelo.
+          </p>
+        ) : null}
+
         {templates.length > 0 ? (
           <div>
             <label className="mb-1.5 block text-xs font-medium uppercase tracking-wider text-muted-foreground">

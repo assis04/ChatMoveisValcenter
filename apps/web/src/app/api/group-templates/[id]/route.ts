@@ -1,14 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { assertSameOrigin } from "@/lib/security/origin-guard";
 import { requireGroupScope } from "@/lib/security/context-token";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { groupsDb } from "@/lib/db/groups";
 import { handleApiError } from "@/lib/api/errors";
-import { templateBody } from "@/lib/templates/schema";
+import { templatesRepository } from "@/lib/templates/repository";
+import { templateId, templatePatch } from "@/lib/templates/schema";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-const patchBody = templateBody.partial();
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -20,18 +19,14 @@ export async function PATCH(req: NextRequest, { params }: Params) {
   if (!guard.ok) return guard.response;
 
   try {
-    const { id } = await params;
-    const input = patchBody.parse(await req.json());
-    const supabase = createAdminClient();
-    const { data, error } = await supabase
-      .from("group_templates")
-      .update(input)
-      .eq("id", id)
-      .eq("account_id", guard.scope.accountId)
-      .select("*")
-      .single();
-    if (error) throw new Error(`Supabase error: ${error.message}`);
-    return NextResponse.json({ template: data });
+    const id = templateId.parse((await params).id);
+    const input = templatePatch.parse(await req.json());
+    const template = await templatesRepository(groupsDb()).update(
+      guard.scope.accountId,
+      id,
+      input,
+    );
+    return NextResponse.json({ template });
   } catch (err) {
     return handleApiError(err);
   }
@@ -45,14 +40,8 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   if (!guard.ok) return guard.response;
 
   try {
-    const { id } = await params;
-    const supabase = createAdminClient();
-    const { error } = await supabase
-      .from("group_templates")
-      .delete()
-      .eq("id", id)
-      .eq("account_id", guard.scope.accountId);
-    if (error) throw new Error(`Supabase error: ${error.message}`);
+    const id = templateId.parse((await params).id);
+    await templatesRepository(groupsDb()).remove(guard.scope.accountId, id);
     return NextResponse.json({ ok: true });
   } catch (err) {
     return handleApiError(err);

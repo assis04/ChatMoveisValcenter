@@ -20,3 +20,11 @@ RUN node /tmp/patch-lidnull.js /evolution/dist/main.js \
 # lidfix4: Baileys rc.9 confirma as stanzas <status> do WhatsApp (PR evolution-api#2788)
 COPY patch-status-ack.cjs /tmp/patch-status-ack.cjs
 RUN node /tmp/patch-status-ack.cjs /evolution
+
+# lidfix5 (2026-12-17): evento de grupo nao consulta mais o WhatsApp. Cada mudanca de
+# participante custava 2 consultas sem cache; mexida em massa nos grupos do Mogi deu
+# rate-overlimit. patch-group-events.cjs aborta o build se o codigo da Evolution mudou.
+COPY patch-group-events.cjs /tmp/patch-group-events.cjs
+RUN node /tmp/patch-group-events.cjs /evolution/dist/main.js \
+ && node --check /evolution/dist/main.js \
+ && rm /tmp/patch-group-events.cjs
